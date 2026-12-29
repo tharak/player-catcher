@@ -4,7 +4,7 @@
 name: Website
 on:
   push:
-    branches: [gh-pages]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
