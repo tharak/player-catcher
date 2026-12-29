@@ -519,9 +519,13 @@ function landNet() {
     return;
   }
   if (man.roll === 20) { sfx.crit(); sparkle(man.fx, man.fy, 34, 420); }
+  // One player per swing, the closest to the net. A natural 20 only reaches further.
+  let target = null, best = netRadius();
   for (const f of flies) {
-    if (f.state === 'free' && f.safe <= 0 && dist(f.x, flyY(f), man.fx, man.fy) < netRadius()) catchFly(f);
+    const away = dist(f.x, flyY(f), man.fx, man.fy);
+    if (f.state === 'free' && f.safe <= 0 && away < best) { best = away; target = f; }
   }
+  if (target) catchFly(target);
 }
 
 function drawMan() {
@@ -669,8 +673,7 @@ const seated = () => flies.filter(f => f.state === 'seated');
 const patience = f => (TUNE.patience + players.length * TUNE.patiencePerPlayer) / hard() * rand(0.85, 1.2) * f.guilt;
 
 function catchFly(f) {
-  const special = catcherReacts[f.player.key.toLowerCase()];
-  if (special || man.joy < JOY - 0.05) { man.mood = special || catcherHappy; man.joy = JOY; } // one net can hold several
+  man.mood = catcherReacts[f.player.key.toLowerCase()] || catcherHappy; man.joy = JOY;
   f.state = 'caught'; f.t = 0; f.cx = f.x; f.cy = flyY(f);
   bubbles = bubbles.filter(b => b.owner !== f);
   sparkle(f.cx, f.cy, 14, 260); sfx.catch();
