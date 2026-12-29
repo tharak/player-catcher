@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Save the Date</title>
+<meta name="description" content="Catch every player in the party on the same Saturday. Good luck.">
+<meta property="og:title" content="Save the Date">
+<meta property="og:description" content="Catch every player in the party on the same Saturday. Good luck.">
+<meta property="og:image" content="https://tharak.github.io/save-the-date/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#bfe6f2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦋</text></svg>">
+<link rel="preload" href="fonts/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="scene" role="img" aria-label="A meadow where butterflies with your players' faces avoid a person with a net"></canvas>
+
+<header id="hud" hidden>
+  <div id="day" class="tearoff">
+    <span class="tearoff-head">Sat</span>
+    <span class="tearoff-num" id="day-num"></span>
+    <span class="tearoff-month" id="day-month"></span>
+  </div>
+  <div class="roster">
+    <p id="roster-label"></p>
+    <ul id="slots"></ul>
+  </div>
+  <button id="mute" class="icon-btn" type="button" aria-pressed="false" aria-label="Mute sound">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5"/></svg>
+  </button>
+</header>
+
+<p id="banner" role="status" aria-live="polite"></p>
+
+<main id="page" class="page">
+  <div class="rings" aria-hidden="true"><i></i><i></i></div>
+
+  <section id="menu">
+    <p class="page-head">RPG night</p>
+    <div class="page-body">
+      <h1>Save the Date</h1>
+      <p>Your party wants to play. Nobody has time. Catch every player so they all say yes to the same Saturday.</p>
+      <ul class="how">
+        <li><b>Tap or click</b> where you want to swing the net.</li>
+        <li><b>Be quick.</b> Confirmed players back out if you leave them waiting.</li>
+        <li><b>Free pizza</b> helps, as always.</li>
+      </ul>
+      <button id="start" class="btn" type="button" disabled>Rounding up the party…</button>
+    </div>
+  </section>
+
+  <section id="won" hidden>
+    <p class="page-head">Session scheduled</p>
+    <div class="page-body">
+      <p class="bignum" id="won-day"></p>
+      <h2 id="won-date"></h2>
+      <ul class="faces" id="won-faces"></ul>
+      <p id="won-note"></p>
+      <div class="btns">
+        <button id="share" class="btn" type="button">Send to the group</button>
+        <button class="btn quiet again" type="button">Reschedule</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="lost" hidden>
+    <p class="page-head">Campaign over</p>
+    <div class="page-body">
+      <h2>A whole year, zero sessions</h2>
+      <p>The characters gave up waiting, retired from adventuring and opened a bakery together. They meet every Saturday.</p>
+      <p id="lost-note"></p>
+      <button class="btn again" type="button">Ask the group again</button>
+    </div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

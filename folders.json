@@ -1,0 +1,3 @@
+---
+---
+{"files": {{ site.static_files | map: "path" | jsonify }}}

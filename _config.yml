@@ -1,0 +1,4 @@
+# GitHub Pages runs Jekyll on every push. The only thing it does here is
+# fill in folders.json with whatever images are in players/ and catcher/.
+title: Save the Date
+exclude: [README.md]
