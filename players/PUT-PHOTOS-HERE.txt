@@ -3,9 +3,9 @@ One photo per player. The file name becomes the name in the game:
   ana.jpg            -> Ana
   joao-the-bard.png  -> Joao The Bard
 
+Best: a PNG or WebP with the background removed. The whole cut-out is used, so
+leave in the beer and the dog. A photo that still has its background is shown
+as a round portrait instead.
+
 JPG, PNG, WebP, GIF and AVIF work. iPhone HEIC files do not, export them as JPG.
 File names must not start with # _ . or ~, GitHub Pages ignores those.
-Crop fairly close to the face. A PNG with a transparent background is used as a
-cut-out head instead of a round portrait.
-
-While this folder has no photos, the game uses five drawn stand-ins.

@@ -54,7 +54,7 @@ h1, h2, .bignum, .tearoff-num, #banner { font-family: Caprasimo, Georgia, serif;
   display: grid; place-items: center;
   background: rgb(255 253 247 / .5);
 }
-.slot canvas { width: calc(var(--size) - 10px); height: calc(var(--size) - 10px); filter: grayscale(1) contrast(.6) brightness(1.25); opacity: .5; }
+.slot canvas { width: calc(var(--size) - 4px); height: calc(var(--size) - 4px); filter: grayscale(1) contrast(.6) brightness(1.25); opacity: .5; }
 .slot.in { background: conic-gradient(#12876f calc(var(--left) * 360deg), var(--paper) 0); }
 .slot.in canvas { filter: none; opacity: 1; animation: pop .3s ease-out; }
 .slot.in.leaving { background: conic-gradient(var(--red) calc(var(--left) * 360deg), var(--paper) 0); animation: shake .22s linear infinite; }
@@ -70,6 +70,13 @@ h1, h2, .bignum, .tearoff-num, #banner { font-family: Caprasimo, Georgia, serif;
 .icon-btn svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn .spk { fill: currentColor; }
 .icon-btn[aria-pressed="false"] .off, .icon-btn[aria-pressed="true"] .on { display: none; }
+
+#schedule {
+  position: fixed; z-index: 2; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: auto; min-width: 210px; white-space: nowrap;
+}
+#schedule:active { transform: translate(-50%, 3px); }
+#schedule:disabled { background: rgb(255 253 247 / .75); color: #59607c; box-shadow: none; }
 
 /* ---------- centre message ---------- */
 #banner {
@@ -99,14 +106,22 @@ h1, h2, .bignum, .tearoff-num, #banner { font-family: Caprasimo, Georgia, serif;
 
 h1 { font-size: clamp(42px, 12vw, 56px); margin-bottom: 14px; text-wrap: balance; }
 h2 { font-size: 30px; line-height: 1.1; margin-bottom: 14px; text-wrap: balance; }
-.bignum { font-size: 128px; line-height: .95; color: var(--red); }
+.bignum { font-size: 92px; line-height: .95; color: var(--red); }
+#won .page-body { padding: 16px 20px 24px; }
+#won h2 { font-size: 26px; margin-bottom: 8px; }
 
 .how { list-style: none; padding: 0; margin: 18px 0 22px; text-align: left; border-top: 1px solid var(--line); }
 .how li { padding: 9px 2px; border-bottom: 1px solid var(--line); }
 
-.faces { list-style: none; padding: 0; margin: 4px 0 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
-.faces li { width: 64px; font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.faces canvas { display: block; width: 52px; height: 52px; margin: 0 auto 3px; }
+.page h3 { font-size: 15px; font-weight: 700; margin: 12px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.faces { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 8px; }
+.faces li { width: 72px; font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.faces canvas { display: block; width: 60px; height: 60px; margin: 0 auto 4px; }
+.outs { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; text-align: left; font-size: 13px; line-height: 1.25; }
+.outs li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.outs canvas { flex: none; width: 48px; height: 48px; filter: grayscale(1); }
+.outs p { min-width: 0; overflow-wrap: anywhere; }
+.outs b { display: block; }
 
 .btns { display: grid; gap: 10px; margin-top: 20px; }
 .btn {
@@ -131,8 +146,11 @@ h2 { font-size: 30px; line-height: 1.1; margin-bottom: 14px; text-wrap: balance;
   .how { margin: 10px 0 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .how li { padding: 8px 0 0; border: 0; line-height: 1.3; }
   .bignum { font-size: 56px; }
-  .faces { margin-bottom: 8px; }
-  .faces canvas { width: 36px; height: 36px; }
+  .how li:last-child { display: none; }
+  .page h3 { margin-top: 12px; padding-top: 10px; }
+  .outs { grid-template-columns: repeat(3, 1fr); }
+  #schedule { left: auto; right: 14px; bottom: 12px; min-width: 0; transform: none; }
+  #schedule:active { transform: translateY(3px); }
   .btns { grid-template-columns: 1fr 1fr; margin-top: 12px; }
   .btn { padding: 11px 14px; font-size: 16px; }
 }

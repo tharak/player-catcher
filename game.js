@@ -59,9 +59,9 @@ async function listImages(dir) {
 
 const FACE = 256;
 
-function bakeFace(paint, cutout) {
+// A round portrait with a white edge, for photos that still have a background.
+function bakeFace(paint) {
   const c = makeCanvas(FACE, FACE), g = c.getContext('2d');
-  if (cutout) { paint(g); return c; }
   g.save();
   g.beginPath(); g.arc(FACE / 2, FACE / 2, FACE / 2 - 10, 0, TAU); g.clip();
   paint(g);
@@ -71,6 +71,36 @@ function bakeFace(paint, cutout) {
   g.lineWidth = 5; g.strokeStyle = INK;
   g.beginPath(); g.arc(FACE / 2, FACE / 2, FACE / 2 - 3, 0, TAU); g.stroke();
   return c;
+}
+
+// A photo with a transparent background is used whole, trimmed to the person.
+// Returns null for ordinary photos.
+function bakeCutout(img, w, h) {
+  const k = Math.min(1, 480 / Math.max(w, h)), c = makeCanvas(Math.round(w * k), Math.round(h * k));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, c.width, c.height);
+  const a = g.getImageData(0, 0, c.width, c.height).data;
+  let clear = 0, l = c.width, r = 0, t = c.height, b = 0;
+  for (let y = 0, i = 3; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
+    if (a[i] < 40) { clear++; continue; }
+    if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+  }
+  if (clear < c.width * c.height * 0.06 || r <= l) return null;
+  // where the top of the head is, so the antennae grow out of it
+  let sum = 0, n = 0;
+  for (let y = t; y < t + (b - t) * 0.1; y++) for (let x = l; x <= r; x++) if (a[(y * c.width + x) * 4 + 3] > 40) { sum += x - l; n++; }
+  const out = makeCanvas(r - l + 1, b - t + 1);
+  out.getContext('2d').drawImage(c, -l, -t);
+  return { canvas: out, top: sum / n / out.width - 0.5 };
+}
+
+// Draws a person centred on 0,0. Cut-outs keep their shape and get the same
+// area as each other, so nobody ends up tiny.
+const CUTOUT = 92;
+function sizeOf(p) {
+  if (!p.cutout) return { w: 68, h: 68 };
+  const k = CUTOUT / Math.sqrt(p.face.width * p.face.height);
+  return { w: p.face.width * k, h: p.face.height * k };
 }
 
 async function loadPhoto(url) {
@@ -83,14 +113,12 @@ async function loadPhoto(url) {
     return null;
   }
   const w = img.naturalWidth, h = img.naturalHeight;
-  const probe = makeCanvas(24, 24).getContext('2d', { willReadFrequently: true });
-  probe.drawImage(img, 0, 0, 24, 24);
-  const cutout = [[0, 0], [23, 0]].every(([x, y]) => probe.getImageData(x, y, 1, 1).data[3] < 10);
-  const k = cutout ? Math.min(FACE / w, FACE / h) : Math.max(FACE / w, FACE / h);
-  const dx = (FACE - w * k) / 2;
-  const dy = (FACE - h * k) * (cutout ? 0.5 : 0.3); // faces sit in the upper part of tall photos
-  const key = decodeURIComponent(url.split('/').pop()).replace(/\.[^.]+$/, '');
-  return { key, name: prettyName(key), face: bakeFace(g => g.drawImage(img, dx, dy, w * k, h * k), cutout) };
+  const key = decodeURIComponent(url.split('/').pop()).replace(/\.[^.]+$/, ''), name = prettyName(key);
+  const cut = bakeCutout(img, w, h);
+  if (cut) return { key, name, face: cut.canvas, top: cut.top, cutout: true };
+  const k = Math.max(FACE / w, FACE / h);
+  const dx = (FACE - w * k) / 2, dy = (FACE - h * k) * 0.3; // faces sit in the upper part of tall photos
+  return { key, name, face: bakeFace(g => g.drawImage(img, dx, dy, w * k, h * k)) };
 }
 
 const prettyName = key => key.replace(/[-_]+/g, ' ').trim().replace(/(^|\s)\S/g, m => m.toUpperCase());
@@ -184,7 +212,7 @@ let flies = [], bubbles = [], bits = [], pops = [], pizza = null;
 let now = 0;
 
 const game = { state: 'menu', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: 10, chatIn: 2, most: 0 };
-const man = { x: 0, y: 0, face: 1, mode: 'idle', t: 0, step: 0, moving: false, fx: 0, fy: 0, tx: 0, ty: 0, sx: 0, sy: 0, dur: 0, roll: 0, rollT: 9, hop: 0, joy: 0, mood: null };
+const man = { x: 0, y: 0, face: 1, mode: 'idle', t: 0, step: 0, moving: false, fx: 0, fy: 0, tx: 0, ty: 0, sx: 0, sy: 0, dur: 0, roll: 0, rollT: 9, hop: 0, joy: 0, mood: null, tall: 142 };
 const input = { x: null, y: null, keys: new Set(), queued: null };
 
 const WINGS = ['#ff7a1a', '#2f7bff', '#e23d8b', '#ffc61a', '#7d4be3', '#10a08f', '#ef4444', '#5bb8ff', '#b5489f', '#ff9e7a'];
@@ -306,7 +334,8 @@ function makeFly(player, i) {
   };
 }
 const flyY = f => f.y + Math.sin(now * 3.1 + f.seed) * 7 * S;
-const bounds = () => ({ l: 46 * S, r: W - 46 * S, t: horizon + 8 * S, b: H - 62 * S });
+const floor = () => H - (H > 560 ? 70 : 0); // keeps the action above the "Schedule day" button
+const bounds = () => ({ l: 46 * S, r: W - 46 * S, t: horizon + 8 * S, b: floor() - 62 * S });
 
 function moveFly(f, dt) {
   f.flap += dt * (f.dart > 0 ? 34 : 17) * f.pace;
@@ -379,30 +408,33 @@ function drawFly(f) {
   if (f.safe > 0 && f.state === 'free' && Math.sin(now * 40) > 0.2) ctx.globalAlpha = 0.55;
   const flap = 0.38 + 0.62 * Math.abs(Math.cos(f.flap));
   wing(ctx, 1, flap, f.hue); wing(ctx, -1, flap, f.hue);
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(0, 34, 8, 24, 0, 0, TAU); ctx.fill();
+  const p = f.player, { w, h } = sizeOf(p), mid = p.cutout ? 8 : 0;
+  const ax = p.cutout ? p.top * w : 0, ay = mid - h / 2 + 7; // antennae start at the top of the head
+  if (!p.cutout) { ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(0, 34, 8, 24, 0, 0, TAU); ctx.fill(); }
   ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-8, -28); ctx.quadraticCurveTo(-12, -48, -24, -50); ctx.moveTo(8, -28); ctx.quadraticCurveTo(12, -48, 24, -50); ctx.stroke();
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-24, -50, 4, 0, TAU); ctx.arc(24, -50, 4, 0, TAU); ctx.fill();
-  ctx.drawImage(f.player.face, -34, -34, 68, 68);
+  ctx.beginPath(); ctx.moveTo(ax - 6, ay); ctx.quadraticCurveTo(ax - 9, ay - 20, ax - 21, ay - 22); ctx.moveTo(ax + 6, ay); ctx.quadraticCurveTo(ax + 9, ay - 20, ax + 21, ay - 22); ctx.stroke();
+  ctx.fillStyle = INK; blob(ctx, [ax - 21, ay - 22, 4], [ax + 21, ay - 22, 4]);
+  ctx.drawImage(p.face, -w / 2, mid - h / 2, w, h);
   ctx.restore();
 }
 
 /* =====================================================================
    The catcher
    ===================================================================== */
-const REACH = 74, NET_UP = 46, JOY = 1.5; // JOY: seconds a reaction face stays after a catch
-const netRadius = () => (man.roll === 20 ? 165 : 50) * S;
+const NET_UP = 46, JOY = 1.5; // JOY: seconds a reaction face stays after a catch
+const reach = () => catcherFace.cutout ? 100 : 74; // from the feet to the middle of the net
+const netRadius = () => (man.roll === 20 ? 165 : 56) * S;
 
 function swingAt(x, y) {
   if (man.mode !== 'idle') { input.queued = { x, y }; return; }
   const b = bounds();
-  x = clamp(x, 10, W - 10); y = clamp(y, b.t - 20, H - 20);
-  let side = Math.abs(x - man.x) < REACH * S ? man.face : Math.sign(x - man.x);
-  if (x - side * REACH * S < 16 || x - side * REACH * S > W - 16) side = -side;
+  x = clamp(x, 10, W - 10); y = clamp(y, b.t - 20, floor() - 20);
+  let side = Math.abs(x - man.x) < reach() * S ? man.face : Math.sign(x - man.x);
+  if (x - side * reach() * S < 16 || x - side * reach() * S > W - 16) side = -side;
   man.face = side;
   man.fx = x; man.fy = y;
   man.sx = man.x; man.sy = man.y;
-  man.tx = x - side * REACH * S; man.ty = Math.max(y + NET_UP * S, horizon + 30 * S);
+  man.tx = x - side * reach() * S; man.ty = Math.max(y + NET_UP * S, horizon + 30 * S);
   man.dur = clamp(dist(man.x, man.y, man.tx, man.ty) / (1250 * S), 0.05, 0.75);
   man.mode = 'dash'; man.t = 0;
   // Some of them see it coming
@@ -445,7 +477,7 @@ function moveMan(dt) {
   } else if (man.mode === 'trip' && man.t > 1) ready();
   if (man.moving) man.step += dt * 15;
   man.x = clamp(man.x, 16, W - 16);
-  man.y = clamp(man.y, horizon + 30 * S, H - 14);
+  man.y = clamp(man.y, horizon + 30 * S, floor() - 14);
 }
 function ready() {
   man.mode = 'idle'; man.t = 0;
@@ -486,12 +518,14 @@ function drawMan() {
   ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(-9, -66); ctx.lineTo(9, -66); ctx.lineTo(0, -53); ctx.fill();
 
   // net: held back at rest, brought down onto the target when swinging
-  const hx = f * 14, hy = -48;
-  let ang = -Math.PI / 2 - 0.45, len = 70;
+  // (a cut-out covers the drawn body, so there the hand sticks out at its side)
+  const wide = catcherFace.cutout, grip = wide ? sizeOf(catcherFace).w * 0.625 + 8 : 14, back = wide ? -Math.PI / 2 + 0.3 : -Math.PI / 2 - 0.45;
+  const hx = f * grip, hy = -48;
+  let ang = back, len = 70;
   const gx = f * (man.fx - man.x) / S, gy = (man.fy - man.y) / S;
-  const aim = Math.atan2(gy - hy, gx - 14);
-  if (man.mode === 'dash') ang = -Math.PI / 2 - 0.9;
-  if (man.mode === 'swing') { const p = clamp(man.t / 0.08, 0, 1); ang = lerp(-Math.PI / 2 - 0.9, aim, p); len = lerp(70, Math.hypot(gx - 14, gy - hy), p); }
+  const aim = Math.atan2(gy - hy, gx - grip);
+  if (man.mode === 'dash') ang = back - 0.45;
+  if (man.mode === 'swing') { const p = clamp(man.t / 0.08, 0, 1); ang = lerp(back - 0.45, aim, p); len = lerp(70, Math.hypot(gx - grip, gy - hy), p); }
   if (man.mode === 'idle' && man.moving) ang += s * 0.08;
   const nx = hx + f * Math.cos(ang) * len, ny = hy + Math.sin(ang) * len;
   const r = 30, ux = f * Math.cos(ang), uy = Math.sin(ang);
@@ -501,24 +535,33 @@ function drawMan() {
   ctx.beginPath(); ctx.moveTo(nx - r, ny); ctx.quadraticCurveTo(bagx - 22, bagy, bagx, bagy + 8); ctx.quadraticCurveTo(bagx + 26, bagy, nx + r, ny); ctx.fill(); ctx.stroke();
   ctx.beginPath(); for (let i = -2; i <= 2; i++) { ctx.moveTo(nx + i * 11, ny); ctx.lineTo(bagx + i * 5, bagy + 3); } ctx.moveTo(nx - 26, ny + 15); ctx.quadraticCurveTo(nx - 4, ny + 24, nx + 22, ny + 15); ctx.stroke();
   ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(nx, ny, r, r * 0.86, 0, 0, TAU); ctx.stroke();
-  // arm
-  ctx.strokeStyle = '#d8b26a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(-f * 2, -58); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.strokeStyle = '#d8b26a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(wide ? hx - f * 26 : -f * 2, -58); ctx.lineTo(hx, hy); ctx.stroke();
   ctx.fillStyle = '#f0c9a4'; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, TAU); ctx.fill();
 
   // head and explorer hat
   const bob = man.moving ? Math.abs(s) * 3 : Math.sin(now * 2.4) * 1.2;
-  const mood = man.joy > 0 ? man.mood : null, grow = mood ? 1 + 0.8 * Math.min(1, man.joy * 5, (JOY - man.joy) * 9) : 1;
+  const mood = man.joy > 0 ? man.mood : null, who = mood || catcherFace;
+  const swell = mood ? Math.min(1, man.joy * 5, (JOY - man.joy) * 9) : 0;
+  if (who.cutout) { // the whole photo, standing on the drawn legs
+    const z = sizeOf(who), k = 1.25 * (1 + 0.35 * swell), w = z.w * k, h = z.h * k;
+    ctx.drawImage(who.face, -w / 2, -24 - bob - h, w, h);
+    man.tall = 24 + h;
+    ctx.restore();
+  } else {
+  const grow = 1 + 0.8 * swell;
+  man.tall = 142 + 60 * swell;
   ctx.save(); ctx.translate(0, -90 - bob); ctx.translate(0, 30); ctx.scale(grow, grow); ctx.translate(0, -30);
-  ctx.drawImage((mood || catcherFace).face, -33, -33, 66, 66);
+  ctx.drawImage(who.face, -33, -33, 66, 66);
   ctx.fillStyle = '#e9d3a0'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(-25, -22); ctx.quadraticCurveTo(-24, -52, 0, -53); ctx.quadraticCurveTo(24, -52, 25, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#7c4f2c'; ctx.fillRect(-24, -30, 48, 7);
   ctx.fillStyle = '#e9d3a0'; ctx.beginPath(); ctx.ellipse(0, -21, 40, 7, 0, 0, TAU); ctx.fill(); ctx.stroke();
   ctx.restore();
   ctx.restore();
+  }
 
   if (man.rollT < 0.9 && man.roll) { // the d20 for this swing
-    const p = man.rollT / 0.9, y = man.y - 172 * S - p * 14, big = man.roll === 20 || man.roll === 1;
+    const p = man.rollT / 0.9, y = man.y - (man.tall + 30) * S - p * 14, big = man.roll === 20 || man.roll === 1;
     ctx.save(); ctx.globalAlpha = clamp((1 - p) * 3, 0, 1); ctx.translate(man.x, y); ctx.rotate((1 - Math.min(1, p * 5)) * 2); ctx.scale(S * (big ? 1.3 : 1), S * (big ? 1.3 : 1));
     ctx.fillStyle = man.roll === 20 ? '#ffd84a' : man.roll === 1 ? RED : PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 3;
     ctx.beginPath(); for (let i = 0; i < 6; i++) ctx.lineTo(Math.sin(i * TAU / 6) * 19, -Math.cos(i * TAU / 6) * 19); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -541,7 +584,7 @@ function drawBubbles() {
   const h = 34 * clamp(S, 1, 1.2), placed = [];
   for (const b of bubbles) {
     const o = b.owner, isMan = o === man;
-    const ox = o.x, oy = isMan ? man.y - (man.joy > 0 ? 214 : 154) * S : flyY(o) - 56 * S;
+    const ox = o.x, oy = isMan ? man.y - (man.tall + 12) * S : flyY(o) - (sizeOf(o.player).h / 2 + 20) * S;
     const x = clamp(ox, b.w / 2 + 8, W - b.w / 2 - 8);
     let y = Math.max(oy - h / 2 - 8, hudBottom + h / 2 + 4);
     for (const q of placed) if (Math.abs(q.x - x) < (q.w + b.w) / 2 && Math.abs(q.y - y) < h + 3) y = q.y - h - 5;
@@ -640,6 +683,7 @@ function backOut(f, text, life = 2.4) {
 function updateLabel() {
   const n = seated().length;
   game.most = Math.max(game.most, n);
+  $('schedule').disabled = !n || game.state !== 'play';
   $('roster-label').textContent = n ? `${n} of ${flies.length} confirmed` : 'Nobody confirmed';
 }
 function updateDay() {
@@ -650,10 +694,18 @@ function updateDay() {
 }
 function banner(text, low = false) { const b = $('banner'); b.classList.remove('show'); b.classList.toggle('low', low); if (text) { b.textContent = text; void b.offsetWidth; b.classList.add('show'); } else b.textContent = ''; }
 
+// Gives up on the rest and books the day with whoever is confirmed right now.
+function scheduleDay() {
+  if (game.state !== 'play' || !seated().length) return;
+  game.state = 'won'; game.t = 0; input.queued = null; pizza = null; bubbles = [];
+  confetti(); sfx.win(); showWin();
+}
+
 function everyoneIsIn() {
   input.queued = null; pizza = null; bubbles = [];
   confetti(); sfx.win(); banner('Session scheduled!');
   game.t = 0;
+  $('schedule').disabled = true;
   game.state = game.fooled ? 'won' : 'fooled'; // the first time is never real
   if (game.fooled) { game.fooled = 'done'; }
 }
@@ -693,7 +745,7 @@ function rules(dt) {
     if (game.t > 3.4 && !$('banner').textContent) banner('Never mind', true);
     if (game.t > 4.7) {
       for (const f of seated()) { f.left = f.full; }
-      banner(''); game.state = 'play';
+      banner(''); game.state = 'play'; updateLabel();
     }
   } else if (game.state === 'won') {
     celebrate();
@@ -729,39 +781,61 @@ function start() {
   }));
   slots.classList.toggle('many', players.length > 6);
   showPage(null); banner('');
-  $('hud').hidden = false;
+  $('hud').hidden = $('schedule').hidden = false;
   updateDay(); updateLabel();
   hudBottom = slots.getBoundingClientRect().bottom;
   say(man, line('catcher'), 2.2);
 }
 
 function copyFace(p) {
-  const c = makeCanvas(112, 112), g = c.getContext('2d');
-  g.imageSmoothingQuality = 'high'; g.drawImage(p.face, 0, 0, 112, 112);
+  const N = 144, c = makeCanvas(N, N), g = c.getContext('2d'), k = N / Math.max(p.face.width, p.face.height);
+  g.imageSmoothingQuality = 'high'; g.drawImage(p.face, (N - p.face.width * k) / 2, (N - p.face.height * k) / 2, p.face.width * k, p.face.height * k);
   c.setAttribute('role', 'img'); c.setAttribute('aria-label', p.name);
   return c;
 }
 
 let shareText = '';
 function showWin() {
-  const d = dateOf(game.week), weeks = game.week;
-  const long = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
-  let best = null;
-  try { best = JSON.parse(localStorage.getItem('std-best')); if (best === null || weeks < best) localStorage.setItem('std-best', weeks); } catch {}
+  const d = dateOf(game.week), weeks = game.week, asking = `${plural(weeks, 'week')} of asking`, when = weeks ? `after ${asking}` : 'on the very first Saturday';
+  const day = `Saturday ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  const came = flies.filter(f => f.state !== 'free').map(f => f.player);
+  const out = flies.filter(f => f.state === 'free').map(f => ({ ...f.player, excuse: line(Math.random() < 0.5 ? 'dodge' : 'escape', f.player) }));
+
+  let note;
+  if (!out.length) {
+    let best = null;
+    try { best = JSON.parse(localStorage.getItem('std-best')); if (best === null || weeks < best) localStorage.setItem('std-best', weeks); } catch {}
+    note = (weeks === 0 ? 'The whole party, on the very first Saturday. Suspicious.' : `The whole party! It only took ${asking}.`)
+      + (best !== null && weeks < best ? ' A new record!' : best !== null && best < weeks ? ` Your record is ${best}.` : '');
+  } else if (came.length === 1) note = `One player ${when}. A very intimate campaign.`;
+  else note = `${came.length} of ${flies.length} players ${when}. ${out.length === 1 ? 'So close.' : 'Good enough.'}`;
+
   $('won-day').textContent = d.getDate();
   $('won-date').textContent = `Saturday, ${d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-  const host = catcherHappy ? [{ name: catcherFace.name, face: catcherHappy.face }] : [];
-  $('won-faces').replaceChildren(...[...host, ...players].map(p => { const li = document.createElement('li'); li.append(copyFace(p), p.name); return li; }));
-  $('won-note').textContent = (weeks === 0 ? 'Agreed on the very first Saturday. Suspicious.' : `It only took ${plural(weeks, 'week')} of asking.`)
-    + (best !== null && weeks < best ? ' A new record!' : best !== null && best < weeks ? ` Your record is ${best}.` : '');
-  shareText = `I caught all ${players.length} of you. RPG session: ${long}. It took ${plural(weeks, 'week')} of asking, so no take-backs.`;
+  $('won-note').textContent = note;
+
+  const host = catcherHappy ? [{ ...catcherHappy, name: catcherFace.name }] : [];
+  $('won-faces').replaceChildren(...[...host, ...came].map(p => { const li = document.createElement('li'); li.append(copyFace(p), p.name); return li; }));
+  $('left-out').hidden = !out.length;
+  $('out-faces').replaceChildren(...out.map(p => {
+    const li = document.createElement('li'), text = document.createElement('p'), name = document.createElement('b');
+    name.textContent = p.name; text.append(name, `“${p.excuse}”`);
+    li.append(copyFace(p), text);
+    return li;
+  }));
+
+  const names = list => list.map(p => p.name).join(', ');
+  shareText = out.length
+    ? `RPG session: ${day}. Playing: ${names([...host, ...came])}. Left out: ${out.map(p => `${p.name} (“${p.excuse}”)`).join(', ')}.`
+    : `I caught all ${came.length} of you. RPG session: ${day}. ${weeks ? `It took ${asking}, so no` : 'No'} take-backs.`;
   $('share').textContent = 'Send to the group';
-  banner(''); showPage('won'); $('hud').hidden = true;
+  banner(''); showPage('won'); $('hud').hidden = $('schedule').hidden = true;
+  $('won').scrollTop = 0;
 }
 function lose() {
   game.state = 'lost'; bubbles = []; pizza = null; sfx.lose();
   $('lost-note').textContent = game.most ? `The closest you got was ${game.most} of ${flies.length} players.` : 'Not one player ever confirmed.';
-  banner(''); showPage('lost'); $('hud').hidden = true;
+  banner(''); showPage('lost'); $('hud').hidden = $('schedule').hidden = true;
 }
 
 $('share').addEventListener('click', async e => {
@@ -773,6 +847,7 @@ $('share').addEventListener('click', async e => {
   catch { btn.textContent = 'Could not copy it'; }
 });
 $('start').addEventListener('click', start);
+$('schedule').addEventListener('click', scheduleDay);
 for (const b of document.querySelectorAll('.again')) b.addEventListener('click', start);
 
 const muteBtn = $('mute');
@@ -801,7 +876,7 @@ addEventListener('keydown', e => {
   if (KEYS[e.code]) { input.keys.add(KEYS[e.code]); input.x = null; e.preventDefault(); }
   if (e.code === 'Space' && e.target === document.body) {
     e.preventDefault();
-    if (!e.repeat) { wakeAudio(); swingAt(man.x + man.face * REACH * S, man.y - NET_UP * S); }
+    if (!e.repeat) { wakeAudio(); swingAt(man.x + man.face * reach() * S, man.y - NET_UP * S); }
   }
 });
 addEventListener('keyup', e => input.keys.delete(KEYS[e.code]));
@@ -827,7 +902,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawWeather(); drawPizza();
   const cast = flies.filter(f => f.state === 'free').map(f => [f.y + 60 * S, () => drawFly(f)]);
-  if (game.state !== 'menu') cast.push([man.y, drawMan]);
+  if (game.state !== 'menu') cast.push([man.joy > 0 ? Infinity : man.y, drawMan]); // reactions go in front of everyone
   cast.sort((a, b) => a[0] - b[0]).forEach(c => c[1]());
   drawFall(); drawBits();
   flies.filter(f => f.state === 'caught').forEach(drawFly);

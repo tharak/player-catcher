@@ -34,6 +34,8 @@
   </button>
 </header>
 
+<button id="schedule" class="btn" type="button" hidden disabled>Schedule day</button>
+
 <p id="banner" role="status" aria-live="polite"></p>
 
 <main id="page" class="page">
@@ -47,6 +49,7 @@
       <ul class="how">
         <li><b>Tap or click</b> where you want to swing the net.</li>
         <li><b>Be quick.</b> Confirmed players back out if you leave them waiting.</li>
+        <li><b>Schedule day</b> books it with whoever you have.</li>
         <li><b>Free pizza</b> helps, as always.</li>
       </ul>
       <button id="start" class="btn" type="button" disabled>Rounding up the party…</button>
@@ -58,8 +61,13 @@
     <div class="page-body">
       <p class="bignum" id="won-day"></p>
       <h2 id="won-date"></h2>
-      <ul class="faces" id="won-faces"></ul>
       <p id="won-note"></p>
+      <h3>Playing</h3>
+      <ul class="faces" id="won-faces"></ul>
+      <div id="left-out" hidden>
+        <h3>Left out</h3>
+        <ul class="outs" id="out-faces"></ul>
+      </div>
       <div class="btns">
         <button id="share" class="btn" type="button">Send to the group</button>
         <button class="btn quiet again" type="button">Reschedule</button>
