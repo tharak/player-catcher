@@ -204,7 +204,7 @@ const sfx = {
    ===================================================================== */
 // Balance, tuned with simulated players for groups of 3 to 8: a steady one books
 // a session in about two in-game months, a clumsy one in four to six, or never.
-const TUNE = { speed: 140, nerve: 0.7, patience: 7, patiencePerPlayer: 1.2 };
+const TUNE = { speed: 140, nerve: 0.7, patience: 7, patiencePerPlayer: 1.2, aim: 40, run: 280, wary: 0.6 };
 const hard = () => CFG.difficulty || 1;
 let W = 0, H = 0, S = 1, horizon = 0, dpr = 1;
 let players = [], catcherFace = null, catcherHappy = null, catcherReacts = {};
@@ -213,7 +213,7 @@ let now = 0;
 
 const game = { state: 'menu', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: 10, chatIn: 2, most: 0 };
 const man = { x: 0, y: 0, face: 1, mode: 'idle', t: 0, step: 0, moving: false, fx: 0, fy: 0, tx: 0, ty: 0, sx: 0, sy: 0, dur: 0, roll: 0, rollT: 9, hop: 0, joy: 0, mood: null, tall: 142 };
-const input = { x: null, y: null, keys: new Set(), queued: null };
+const input = { x: null, y: null, keys: new Set(), stick: { x: 0, y: 0 }, pad: { x: 0, y: 0, held: false }, queued: null };
 
 const WINGS = ['#ff7a1a', '#2f7bff', '#e23d8b', '#ffc61a', '#7d4be3', '#10a08f', '#ef4444', '#5bb8ff', '#b5489f', '#ff9e7a'];
 
@@ -222,7 +222,7 @@ function resize() {
   const ow = W, oh = H;
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  S = clamp(Math.sqrt(W * H) / 850, 0.84, 1.3);
+  S = clamp(Math.sqrt(W * H) / 850, 0.76, 1.3);
   horizon = Math.max(H * 0.3, 130);
   if (ow) for (const o of [...flies, man]) { o.x *= W / ow; o.y *= H / oh; }
   scatter();
@@ -334,7 +334,8 @@ function makeFly(player, i) {
   };
 }
 const flyY = f => f.y + Math.sin(now * 3.1 + f.seed) * 7 * S;
-const floor = () => H - (H > 560 ? 70 : 0); // keeps the action above the "Schedule day" button
+const touch = () => document.body.classList.contains('touch');
+const floor = () => H - (H > 560 ? (touch() ? 140 : 70) : 0); // keeps the action above the controls
 const bounds = () => ({ l: 46 * S, r: W - 46 * S, t: horizon + 8 * S, b: floor() - 62 * S });
 
 function moveFly(f, dt) {
@@ -425,7 +426,7 @@ const NET_UP = 46, JOY = 1.5; // JOY: seconds a reaction face stays after a catc
 const reach = () => catcherFace.cutout ? 100 : 74; // from the feet to the middle of the net
 const netRadius = () => (man.roll === 20 ? 165 : 56) * S;
 
-function swingAt(x, y) {
+function swingAt(x, y, wary = 0.08) { // wary: how ready a butterfly is to dodge twice in a row
   if (man.mode !== 'idle') { input.queued = { x, y }; return; }
   const b = bounds();
   x = clamp(x, 10, W - 10); y = clamp(y, b.t - 20, floor() - 20);
@@ -443,18 +444,42 @@ function swingAt(x, y) {
     if (Math.random() < f.nerve) {
       const a = Math.atan2(f.y - y, f.x - x) + rand(-0.8, 0.8);
       f.vx = Math.cos(a) * 430 * S; f.vy = Math.sin(a) * 330 * S;
-      f.dart = 0.3; f.nerve = 0.08;
+      f.dart = 0.3; f.nerve = wary;
       say(f, line('dodge', f.player));
     }
   }
 }
 
+// Where the player is pushing him: keys, on-screen stick and gamepad together.
+function steer() {
+  const k = input.keys;
+  return {
+    x: k.has('right') - k.has('left') + input.stick.x + input.pad.x,
+    y: k.has('down') - k.has('up') + input.stick.y + input.pad.y,
+  };
+}
+
+// The attack button: goes for the closest butterfly within reach of the net,
+// or lunges the way he is heading if there is none.
+function attack() {
+  if (game.state !== 'play') return;
+  if (man.mode !== 'idle') { input.queued = 'attack'; return; }
+  const d = steer(), l = Math.max(1, Math.hypot(d.x, d.y));
+  const nx = man.x + man.face * reach() * S, ny = man.y - NET_UP * S;
+  let target = null, best = TUNE.aim * S;
+  for (const f of flies) {
+    if (f.state !== 'free' || f.safe > 0) continue;
+    const away = dist(f.x, flyY(f), nx, ny);
+    if (away < best) { best = away; target = f; }
+  }
+  if (target) swingAt(target.x, flyY(target), TUNE.wary); // no button mashing
+  else swingAt(nx + d.x / l * 70 * S, ny + d.y / l * 70 * S, TUNE.wary);
+}
+
 function moveMan(dt) {
   man.t += dt; man.rollT += dt; man.joy = Math.max(0, man.joy - dt); man.moving = false; man.hop = 0;
   if (man.mode === 'idle') {
-    let dx = 0, dy = 0, speed = 330 * S;
-    const k = input.keys;
-    if (k.has('left')) dx--; if (k.has('right')) dx++; if (k.has('up')) dy--; if (k.has('down')) dy++;
+    let { x: dx, y: dy } = steer(), speed = TUNE.run * S * Math.min(1, Math.hypot(dx, dy));
     if (!dx && !dy && input.x !== null) {
       const ex = input.x - man.x, ey = input.y + NET_UP * S - man.y;
       if (Math.hypot(ex, ey) > 105 * S) { dx = ex; dy = ey; speed = 215 * S; }
@@ -482,7 +507,8 @@ function moveMan(dt) {
 function ready() {
   man.mode = 'idle'; man.t = 0;
   const q = input.queued; input.queued = null;
-  if (q && game.state === 'play') swingAt(q.x, q.y);
+  if (q === 'attack') attack();
+  else if (q && game.state === 'play') swingAt(q.x, q.y);
 }
 
 function landNet() {
@@ -757,6 +783,7 @@ function rules(dt) {
 /* =====================================================================
    Screens
    ===================================================================== */
+const showControls = on => { for (const id of ['hud', 'schedule', 'pad']) $(id).hidden = !on; };
 function showPage(id) {
   for (const s of ['menu', 'won', 'lost']) $(s).hidden = s !== id;
   $('page').hidden = !id;
@@ -767,7 +794,7 @@ function start() {
   firstSaturday = nextSaturday();
   Object.assign(game, { state: 'play', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: rand(9, 13), chatIn: 3, most: 0, swings: 0 });
   Object.assign(man, { x: W / 2, y: lerp(horizon, H, 0.62), mode: 'idle', face: 1, rollT: 9, joy: 0 });
-  input.queued = null; input.x = null;
+  input.queued = null; input.x = null; releaseStick();
   bubbles = []; pops = []; bits = []; pizza = null;
   flies = players.map(makeFly);
   for (const f of flies) if (Math.abs(f.x - man.x) < 130 * S) f.x += (f.x < man.x ? -1 : 1) * 110 * S; // nobody starts in the net
@@ -781,7 +808,7 @@ function start() {
   }));
   slots.classList.toggle('many', players.length > 6);
   showPage(null); banner('');
-  $('hud').hidden = $('schedule').hidden = false;
+  showControls(true);
   updateDay(); updateLabel();
   hudBottom = slots.getBoundingClientRect().bottom;
   say(man, line('catcher'), 2.2);
@@ -829,13 +856,13 @@ function showWin() {
     ? `RPG session: ${day}. Playing: ${names([...host, ...came])}. Left out: ${out.map(p => `${p.name} (“${p.excuse}”)`).join(', ')}.`
     : `I caught all ${came.length} of you. RPG session: ${day}. ${weeks ? `It took ${asking}, so no` : 'No'} take-backs.`;
   $('share').textContent = 'Send to the group';
-  banner(''); showPage('won'); $('hud').hidden = $('schedule').hidden = true;
+  banner(''); showPage('won'); showControls(false);
   $('won').scrollTop = 0;
 }
 function lose() {
   game.state = 'lost'; bubbles = []; pizza = null; sfx.lose();
   $('lost-note').textContent = game.most ? `The closest you got was ${game.most} of ${flies.length} players.` : 'Not one player ever confirmed.';
-  banner(''); showPage('lost'); $('hud').hidden = $('schedule').hidden = true;
+  banner(''); showPage('lost'); showControls(false);
 }
 
 $('share').addEventListener('click', async e => {
@@ -858,6 +885,44 @@ muteBtn.addEventListener('click', () => {
 });
 
 /* ---------- input ---------- */
+// On-screen stick and attack button, shown on touch screens
+const stick = $('stick'), knob = $('knob');
+let thumb = null; // the finger holding the stick
+function moveStick(e) {
+  const r = stick.getBoundingClientRect(), max = r.width * 0.36;
+  const x = (e.clientX - r.left - r.width / 2) / max, y = (e.clientY - r.top - r.height / 2) / max, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
+  knob.style.transform = `translate(${x * k * max}px, ${y * k * max}px)`;
+  input.stick = l < 0.18 ? { x: 0, y: 0 } : { x: x * k, y: y * k };
+}
+function releaseStick() { thumb = null; input.stick = { x: 0, y: 0 }; knob.style.transform = ''; stick.classList.remove('held'); }
+stick.addEventListener('pointerdown', e => {
+  if (thumb !== null) return;
+  e.preventDefault(); wakeAudio();
+  thumb = e.pointerId; stick.setPointerCapture(thumb); stick.classList.add('held'); input.x = null; moveStick(e);
+});
+stick.addEventListener('pointermove', e => { if (e.pointerId === thumb) moveStick(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ev, e => { if (e.pointerId === thumb) releaseStick(); });
+
+$('attack').addEventListener('pointerdown', e => { e.preventDefault(); wakeAudio(); attack(); });
+$('attack').addEventListener('click', e => { if (e.detail === 0) attack(); }); // keyboard and screen readers
+$('pad').addEventListener('contextmenu', e => e.preventDefault());
+
+if (matchMedia('(any-pointer: coarse)').matches) document.body.classList.add('touch');
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
+
+// A real gamepad: left stick or d-pad to run, any face button or trigger to attack
+function readGamepad() {
+  const pad = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected);
+  if (!pad) { input.pad.x = input.pad.y = 0; return; }
+  const on = i => !!pad.buttons[i]?.pressed, axis = v => Math.abs(v || 0) < 0.2 ? 0 : v;
+  input.pad.x = axis(pad.axes[0]) + on(15) - on(14);
+  input.pad.y = axis(pad.axes[1]) + on(13) - on(12);
+  if (input.pad.x || input.pad.y) input.x = null;
+  const press = [0, 1, 2, 3, 5, 7].some(on);
+  if (press && !input.pad.held) attack();
+  input.pad.held = press;
+}
+
 canvas.addEventListener('pointerdown', e => {
   wakeAudio();
   if (game.state !== 'play') return;
@@ -876,7 +941,7 @@ addEventListener('keydown', e => {
   if (KEYS[e.code]) { input.keys.add(KEYS[e.code]); input.x = null; e.preventDefault(); }
   if (e.code === 'Space' && e.target === document.body) {
     e.preventDefault();
-    if (!e.repeat) { wakeAudio(); swingAt(man.x + man.face * reach() * S, man.y - NET_UP * S); }
+    if (!e.repeat) { wakeAudio(); attack(); }
   }
 });
 addEventListener('keyup', e => input.keys.delete(KEYS[e.code]));
@@ -886,6 +951,7 @@ addEventListener('resize', () => { resize(); if (!$('hud').hidden) hudBottom = $
 /* ---------- loop ---------- */
 function step(dt) {
   now += dt;
+  readGamepad();
   rules(dt);
   for (const f of flies) moveFly(f, dt);
   if (game.state !== 'menu') moveMan(dt);
@@ -920,7 +986,7 @@ async function boot() {
   const load = async dir => (await Promise.all((await listImages(dir)).map(loadPhoto))).filter(Boolean);
   const [found, catcher] = await Promise.all([load('players'), load('catcher')]);
   players = found.length ? found : STAND_INS.map(standIn);
-  for (const p of catcher) { // ari.jpg, ari-happy.jpg, ari-catches-santa.jpg
+  for (const p of catcher) { // ari.jpg, ari-happy.jpg, ari-catches-tharak.jpg
     const who = p.key.match(/[-_ ]catches[-_ ](.+)$/i);
     if (who) catcherReacts[who[1].toLowerCase()] = p;
     else if (/[-_ ]happy$/i.test(p.key)) catcherHappy = p;
@@ -931,6 +997,6 @@ async function boot() {
   $('start').disabled = false; $('start').textContent = 'Find a date';
   requestAnimationFrame(t => { last = t; frame(t); });
 }
-window.saveTheDate = { game, man, step, swingAt, flies: () => flies, flyY, TUNE }; // handy in the console, used for testing
+window.saveTheDate = { game, man, input, step, swingAt, attack, flies: () => flies, flyY, TUNE }; // handy in the console, used for testing
 boot();
 })();

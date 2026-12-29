@@ -4,4 +4,4 @@ character with the net. Optional: with no photo, a drawn face is used.
 Reaction photos, also optional:
 
   ari-happy.png          shows when they catch someone
-  ari-catches-santa.png  shows instead when they catch the player santa.png
+  ari-catches-tharak.png  shows instead when they catch the player tharak.png

@@ -78,6 +78,34 @@ h1, h2, .bignum, .tearoff-num, #banner { font-family: Caprasimo, Georgia, serif;
 #schedule:active { transform: translate(-50%, 3px); }
 #schedule:disabled { background: rgb(255 253 247 / .75); color: #59607c; box-shadow: none; }
 
+/* ---------- stick and attack button (touch screens) ---------- */
+#pad, body:not(.touch) .if-touch, .touch .if-mouse { display: none; }
+.touch #pad { display: block; }
+#stick, #attack {
+  position: fixed; z-index: 2; bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 50%;
+  touch-action: none; -webkit-touch-callout: none;
+}
+#stick {
+  left: calc(14px + env(safe-area-inset-left)); width: 116px; height: 116px; display: grid; place-items: center;
+  background: rgb(255 253 247 / .5); border: 3px solid rgb(29 38 69 / .55);
+}
+#stick::before { content: ""; position: absolute; inset: -26px; border-radius: 40px; } /* forgiving touch area */
+#knob { width: 52px; height: 52px; border-radius: 50%; background: var(--ink); box-shadow: inset 0 4px 0 rgb(255 255 255 / .22); transition: transform .12s ease-out; }
+#stick.held #knob { transition: none; }
+#attack {
+  right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 92px; height: 92px; border: 3px solid var(--ink); padding: 0;
+  font: 400 19px/1 Caprasimo, Georgia, serif; color: var(--ink); background: #ffd84a; box-shadow: 0 6px 0 var(--ink); cursor: pointer;
+}
+#attack:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+.touch #schedule { left: calc(50% + 11px); min-width: 0; width: min(210px, calc(100vw - 266px)); white-space: normal; bottom: calc(30px + env(safe-area-inset-bottom)); padding: 12px 10px; font-size: 17px; }
+
+@media (max-width: 359px) {
+  #stick { width: 96px; height: 96px; }
+  #knob { width: 44px; height: 44px; }
+  #attack { width: 78px; height: 78px; font-size: 16px; }
+  .touch #schedule { left: calc(50% + 8px); width: calc(100vw - 218px); font-size: 15px; padding: 10px 6px; }
+}
+
 /* ---------- centre message ---------- */
 #banner {
   position: fixed; z-index: 2; left: 0; right: 0; top: 34%; padding: 0 20px; text-align: center; text-wrap: balance;
@@ -149,8 +177,9 @@ h2 { font-size: 30px; line-height: 1.1; margin-bottom: 14px; text-wrap: balance;
   .how li:last-child { display: none; }
   .page h3 { margin-top: 12px; padding-top: 10px; }
   .outs { grid-template-columns: repeat(3, 1fr); }
-  #schedule { left: auto; right: 14px; bottom: 12px; min-width: 0; transform: none; }
-  #schedule:active { transform: translateY(3px); }
+  body:not(.touch) #schedule { left: auto; right: 14px; bottom: 12px; min-width: 0; transform: none; }
+  body:not(.touch) #schedule:active { transform: translateY(3px); }
+  .touch #schedule { bottom: 12px; width: auto; }
   .btns { grid-template-columns: 1fr 1fr; margin-top: 12px; }
   .btn { padding: 11px 14px; font-size: 16px; }
 }

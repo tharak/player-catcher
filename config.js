@@ -61,6 +61,6 @@ window.GAME_CONFIG = {
   // extension, e.g.  "ana": ["I have pilates", "The baby is asleep"]
   personal: {
     "gui": ["Férias!", "I'm on vacation", "Still on vacation", "Read the note"],
-    "santa": ["It's my busy season", "I work nights in December", "Are you on the list?"],
+    "tharak": ["It's my busy season", "I work nights in December", "Are you on the list?"],
   },
 };

@@ -36,6 +36,11 @@
 
 <button id="schedule" class="btn" type="button" hidden disabled>Schedule day</button>
 
+<div id="pad" hidden>
+  <div id="stick" role="img" aria-label="Stick to run"><i id="knob"></i></div>
+  <button id="attack" type="button">Attack</button>
+</div>
+
 <p id="banner" role="status" aria-live="polite"></p>
 
 <main id="page" class="page">
@@ -47,7 +52,8 @@
       <h1>Save the Date</h1>
       <p>Your party wants to play. Nobody has time. Catch every player so they all say yes to the same Saturday.</p>
       <ul class="how">
-        <li><b>Tap or click</b> where you want to swing the net.</li>
+        <li class="if-touch"><b>Stick and Attack</b> to run and swing the net. Tapping a butterfly works too.</li>
+        <li class="if-mouse"><b>Click</b> where you want to swing the net, or use the arrow keys and Space.</li>
         <li><b>Be quick.</b> Confirmed players back out if you leave them waiting.</li>
         <li><b>Schedule day</b> books it with whoever you have.</li>
         <li><b>Free pizza</b> helps, as always.</li>
