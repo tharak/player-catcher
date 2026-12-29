@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Save the Date</title>
-<meta name="description" content="Catch every player in the party on the same Saturday. Good luck.">
+<meta name="description" content="Nobody has time for RPG night.">
 <meta property="og:title" content="Save the Date">
-<meta property="og:description" content="Catch every player in the party on the same Saturday. Good luck.">
+<meta property="og:description" content="Nobody has time for RPG night.">
 <meta property="og:image" content="https://tharak.github.io/player-catcher/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
@@ -50,32 +50,23 @@
     <p class="page-head">RPG night</p>
     <div class="page-body">
       <h1>Save the Date</h1>
-      <p>Your party wants to play. Nobody has time. Catch every player so they all say yes to the same Saturday.</p>
-      <ul class="how">
-        <li class="if-touch"><b>Stick and Attack</b> to run and swing the net. Tapping a butterfly works too.</li>
-        <li class="if-mouse"><b>Click</b> where you want to swing the net, or use the arrow keys and Space.</li>
-        <li><b>Be quick.</b> Confirmed players back out if you leave them waiting.</li>
-        <li><b>Schedule day</b> books it with whoever you have.</li>
-        <li><b>Free pizza</b> helps, as always.</li>
-      </ul>
-      <button id="start" class="btn" type="button" disabled>Rounding up the party…</button>
+      <button id="start" class="btn" type="button" disabled>Loading</button>
     </div>
   </section>
 
   <section id="won" hidden>
-    <p class="page-head">Session scheduled</p>
+    <p class="page-head">Saturday</p>
     <div class="page-body">
       <p class="bignum" id="won-day"></p>
       <h2 id="won-date"></h2>
-      <p id="won-note"></p>
       <h3>Playing</h3>
       <ul class="faces" id="won-faces"></ul>
       <div id="left-out" hidden>
         <h3>Left out</h3>
-        <ul class="outs" id="out-faces"></ul>
+        <ul class="faces" id="out-faces"></ul>
       </div>
       <div class="btns">
-        <button id="share" class="btn" type="button">Send to the group</button>
+        <button id="share" class="btn" type="button">Share</button>
         <button class="btn quiet again" type="button">Reschedule</button>
       </div>
     </div>
@@ -84,10 +75,8 @@
   <section id="lost" hidden>
     <p class="page-head">Campaign over</p>
     <div class="page-body">
-      <h2>A whole year, zero sessions</h2>
-      <p>The characters gave up waiting, retired from adventuring and opened a bakery together. They meet every Saturday.</p>
-      <p id="lost-note"></p>
-      <button class="btn again" type="button">Ask the group again</button>
+      <h2>One year, zero sessions</h2>
+      <button class="btn again" type="button">Try again</button>
     </div>
   </section>
 </main>

@@ -4,63 +4,22 @@ window.GAME_CONFIG = {
   weekSeconds: 2,          // how long one in-game week lasts
   weeksUntilTheEnd: 52,    // the campaign dies after this many Saturdays
 
-  // Shouted while dodging the net
-  dodge: [
-    "Saturday's bad",
-    "This week is rough",
-    "What about next month?",
-    "I have a dentist thing",
-    "Let me check at home first",
-    "Didn't see the poll",
-    "Maybe. Like, 60%",
-    "Only after the 15th",
-    "Work trip!",
-    "Can't, in-laws",
-    "It's my cousin's wedding",
-    "I'm free Thursday!",
-    "Can we do it online?",
-    "I'm on a long rest",
-    "Rolled a 1 on availability",
-    "I'll confirm later",
-    "My cat has a thing",
-    "Just play without me",
-    "New phone, who's this?",
-    "I'm moving that day",
-  ],
+  // Shouted while dodging the net. Short ones are easier to read mid-chase.
+  dodge: ["Vou levar minha vó no jujitsu", "Vou dar água pro meu peixe", "Busy!", "Can't, in-laws", "Dentist!", "Work trip!", "Maybe...", "Next month?", "Cousin's wedding", "Moving day", "Long rest", "What poll?"],
 
   // Said when a confirmed player backs out
-  escape: [
-    "Something came up!",
-    "Sorry, forgot I have a thing",
-    "Actually I can't",
-    "Oh, THAT Saturday",
-    "I double-booked",
-    "Kid has a fever",
-    "Working late, sorry",
-    "Next week for sure",
-    "I thought it was online",
-  ],
-
-  // Said when caught
-  caught: [
-    "Fine, I'm in",
-    "OK, Saturday works",
-    "Confirmed! Probably",
-    "I'll bring snacks",
-    "Put me down as yes",
-    "Alright, alright",
-  ],
+  escape: ["Vou levar minha vó no jujitsu", "Vou dar água pro meu peixe", "Something came up!", "Double-booked", "Oh, THAT Saturday", "Working late"],
 
   // Said by the catcher
-  catcher: ["Saturday? Anyone?", "Please check the poll", "Is anybody free?", "It's just four hours!", "I prepped so much"],
+  catcher: ["Saturday?", "Anyone?", "Please..."],
 
   // Said when free pizza shows up
-  pizza: ["Is that pizza?", "Oh, NOW I'm free", "I can stay five minutes"],
+  pizza: ["Pizza?!", "NOW I'm free"],
 
   // Extra lines for one player only. Use the photo's file name without the
   // extension, e.g.  "ana": ["I have pilates", "The baby is asleep"]
   personal: {
-    "gui": ["Férias!", "I'm on vacation", "Still on vacation", "Read the note"],
-    "tharak": ["It's my busy season", "I work nights in December", "Are you on the list?"],
+    "gui": ["Férias!"],
+    "tharak": ["Busy season!", "Ho ho no"],
   },
 };

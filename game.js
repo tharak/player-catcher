@@ -30,7 +30,7 @@ function shuffle(list) {
 const decks = {};
 function line(kind, player) {
   const own = player && CFG.personal[player.key];
-  if (own && own.length && kind !== 'caught' && Math.random() < 0.5) return pickOne(own);
+  if (own && own.length && Math.random() < 0.5) return pickOne(own);
   if (!decks[kind] || !decks[kind].length) decks[kind] = shuffle(CFG[kind]);
   return decks[kind].pop();
 }
@@ -208,10 +208,10 @@ const TUNE = { speed: 140, nerve: 0.7, patience: 7, patiencePerPlayer: 1.2, aim:
 const hard = () => CFG.difficulty || 1;
 let W = 0, H = 0, S = 1, horizon = 0, dpr = 1;
 let players = [], catcherFace = null, catcherHappy = null, catcherReacts = {};
-let flies = [], bubbles = [], bits = [], pops = [], pizza = null;
+let flies = [], bubbles = [], bits = [], pizza = null;
 let now = 0;
 
-const game = { state: 'menu', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: 10, chatIn: 2, most: 0 };
+const game = { state: 'menu', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: 10, chatIn: 2 };
 const man = { x: 0, y: 0, face: 1, mode: 'idle', t: 0, step: 0, moving: false, fx: 0, fy: 0, tx: 0, ty: 0, sx: 0, sy: 0, dur: 0, roll: 0, rollT: 9, hop: 0, joy: 0, mood: null, tall: 142 };
 const input = { x: null, y: null, keys: new Set(), stick: { x: 0, y: 0 }, pad: { x: 0, y: 0, held: false }, queued: null };
 
@@ -515,10 +515,10 @@ function landNet() {
   if (game.state !== 'play') return;
   if (man.roll === 1) {
     man.mode = 'trip'; man.t = 0; input.queued = null;
-    pop('Natural 1', man.fx, man.fy, RED); sfx.fumble();
+    sfx.fumble();
     return;
   }
-  if (man.roll === 20) { pop('Natural 20!', man.fx, man.fy, '#ffd84a'); sfx.crit(); sparkle(man.fx, man.fy, 34, 420); }
+  if (man.roll === 20) { sfx.crit(); sparkle(man.fx, man.fy, 34, 420); }
   for (const f of flies) {
     if (f.state === 'free' && f.safe <= 0 && dist(f.x, flyY(f), man.fx, man.fy) < netRadius()) catchFly(f);
   }
@@ -600,9 +600,10 @@ function drawMan() {
    Bubbles, floating words, confetti, pizza
    ===================================================================== */
 const BUBBLE_FONT = () => `700 ${Math.round(15 * clamp(S, 1, 1.2))}px Figtree, sans-serif`;
-function say(owner, text, life = 1.9) {
-  bubbles = bubbles.filter(b => b.owner !== owner);
-  if (bubbles.length >= 3) bubbles.shift();
+// One bubble at a time. A new one waits its turn unless it matters.
+function say(owner, text, life = 1.1 + text.length * 0.04, matters = false) {
+  if (!matters && bubbles.some(b => b.t < 1.2)) return;
+  bubbles = [];
   ctx.font = BUBBLE_FONT();
   bubbles.push({ owner, text, life, t: 0, w: ctx.measureText(text).width + 24 });
 }
@@ -625,21 +626,6 @@ function drawBubbles() {
     ctx.restore();
   }
 }
-const POP_FONT = () => `${Math.round(28 * S)}px Caprasimo, serif`;
-function pop(text, x, y, color) {
-  ctx.font = POP_FONT();
-  const half = ctx.measureText(text).width / 2 + 12;
-  pops.push({ text, x: clamp(x, half, W - half), y, color, t: 0 });
-}
-function drawPops() {
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  for (const p of pops) {
-    ctx.save(); ctx.globalAlpha = clamp((1.2 - p.t) * 4, 0, 1);
-    ctx.translate(p.x, p.y - 50 * S - p.t * 34); const k = Math.min(1, p.t * 9); ctx.scale(k, k);
-    ctx.font = POP_FONT(); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.color; ctx.fillText(p.text, 0, 0);
-    ctx.restore();
-  }
-}
 function sparkle(x, y, n, force) {
   if (calm) return;
   for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(0.3, 1) * force; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - force * 0.3, t: 0, life: rand(0.5, 0.9), c: pickOne(['#ffd84a', '#fff', '#ff8fb3']), s: rand(4, 8), g: 500 }); }
@@ -654,7 +640,7 @@ function drawBits() {
 function dropPizza() {
   const b = bounds();
   pizza = { x: rand(b.l + 60 * S, b.r - 60 * S), y: rand(b.t + 90 * S, b.b - 10), t: 0 };
-  sfx.pizza(); pop('Free pizza!', pizza.x, pizza.y - 10, '#ffd84a');
+  sfx.pizza();
   const free = flies.filter(f => f.state === 'free');
   if (free.length) say(pickOne(free), line('pizza'));
 }
@@ -678,7 +664,6 @@ let hudBottom = 0, firstSaturday = null;
 const dateOf = week => new Date(firstSaturday.getFullYear(), firstSaturday.getMonth(), firstSaturday.getDate() + 7 * week);
 const nextSaturday = () => { const d = new Date(); d.setDate(d.getDate() + (6 - d.getDay() + 7) % 7); return d; };
 const month = d => d.toLocaleDateString('en-GB', { month: 'short' });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const seated = () => flies.filter(f => f.state === 'seated');
 // More players take longer to round up, so they also wait longer.
 const patience = f => (TUNE.patience + players.length * TUNE.patiencePerPlayer) / hard() * rand(0.85, 1.2) * f.guilt;
@@ -688,7 +673,6 @@ function catchFly(f) {
   if (special || man.joy < JOY - 0.05) { man.mood = special || catcherHappy; man.joy = JOY; } // one net can hold several
   f.state = 'caught'; f.t = 0; f.cx = f.x; f.cy = flyY(f);
   bubbles = bubbles.filter(b => b.owner !== f);
-  pop(line('caught', f.player), f.cx, Math.min(f.cy + 118 * S, H - 6), PAPER); // below the net, clear of his face
   sparkle(f.cx, f.cy, 14, 260); sfx.catch();
 }
 function seatPoint(f) { const r = f.slot.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -704,13 +688,12 @@ function backOut(f, text, life = 2.4) {
   f.guilt = Math.min(1.8, f.guilt * 1.12); // everyone feels a bit worse each time
   const a = Math.PI / 2 + rand(-0.7, 0.7);
   f.vx = Math.cos(a) * 420 * S; f.vy = Math.max(300 * S, (horizon + 80 * S - p.y) / 0.5);
-  say(f, text, life); sfx.escape(); updateLabel();
+  say(f, text, life, true); sfx.escape(); updateLabel();
 }
 function updateLabel() {
   const n = seated().length;
-  game.most = Math.max(game.most, n);
   $('schedule').disabled = !n || game.state !== 'play';
-  $('roster-label').textContent = n ? `${n} of ${flies.length} confirmed` : 'Nobody confirmed';
+  $('roster-label').textContent = `${n}/${flies.length}`;
 }
 function updateDay() {
   const d = dateOf(game.week);
@@ -718,7 +701,7 @@ function updateDay() {
   $('day-month').textContent = `${month(d)} ${d.getFullYear()}`;
   const el = $('day'); el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip');
 }
-function banner(text, low = false) { const b = $('banner'); b.classList.remove('show'); b.classList.toggle('low', low); if (text) { b.textContent = text; void b.offsetWidth; b.classList.add('show'); } else b.textContent = ''; }
+function banner(text) { const b = $('banner'); b.classList.remove('show'); b.textContent = text; if (text) { void b.offsetWidth; b.classList.add('show'); } }
 
 // Gives up on the rest and books the day with whoever is confirmed right now.
 function scheduleDay() {
@@ -729,7 +712,7 @@ function scheduleDay() {
 
 function everyoneIsIn() {
   input.queued = null; pizza = null; bubbles = [];
-  confetti(); sfx.win(); banner('Session scheduled!');
+  confetti(); sfx.win(); banner('Scheduled!');
   game.t = 0;
   $('schedule').disabled = true;
   game.state = game.fooled ? 'won' : 'fooled'; // the first time is never real
@@ -757,7 +740,7 @@ function rules(dt) {
     if (game.pizzaIn <= 0) { dropPizza(); game.pizzaIn = rand(17, 24); }
     game.chatIn -= dt;
     if (game.chatIn <= 0) {
-      game.chatIn = rand(3.5, 6);
+      game.chatIn = rand(8, 13);
       const free = flies.filter(f => f.state === 'free');
       if (Math.random() < 0.3 || !free.length) say(man, line('catcher')); else { const f = pickOne(free); say(f, line('dodge', f.player)); }
     }
@@ -768,10 +751,9 @@ function rules(dt) {
       banner('');
       backOut(pickOne(flies), 'Wait, THIS Saturday?', 3);
     }
-    if (game.t > 3.4 && !$('banner').textContent) banner('Never mind', true);
-    if (game.t > 4.7) {
+    if (game.t > 3.9) {
       for (const f of seated()) { f.left = f.full; }
-      banner(''); game.state = 'play'; updateLabel();
+      game.state = 'play'; updateLabel();
     }
   } else if (game.state === 'won') {
     celebrate();
@@ -792,10 +774,10 @@ function showPage(id) {
 function start() {
   wakeAudio();
   firstSaturday = nextSaturday();
-  Object.assign(game, { state: 'play', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: rand(9, 13), chatIn: 3, most: 0, swings: 0 });
+  Object.assign(game, { state: 'play', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: rand(9, 13), chatIn: 6, swings: 0 });
   Object.assign(man, { x: W / 2, y: lerp(horizon, H, 0.62), mode: 'idle', face: 1, rollT: 9, joy: 0 });
   input.queued = null; input.x = null; releaseStick();
-  bubbles = []; pops = []; bits = []; pizza = null;
+  bubbles = []; bits = []; pizza = null;
   flies = players.map(makeFly);
   for (const f of flies) if (Math.abs(f.x - man.x) < 130 * S) f.x += (f.x < man.x ? -1 : 1) * 110 * S; // nobody starts in the net
   const slots = $('slots');
@@ -823,45 +805,26 @@ function copyFace(p) {
 
 let shareText = '';
 function showWin() {
-  const d = dateOf(game.week), weeks = game.week, asking = `${plural(weeks, 'week')} of asking`, when = weeks ? `after ${asking}` : 'on the very first Saturday';
-  const day = `Saturday ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
-  const came = flies.filter(f => f.state !== 'free').map(f => f.player);
-  const out = flies.filter(f => f.state === 'free').map(f => ({ ...f.player, excuse: line(Math.random() < 0.5 ? 'dodge' : 'escape', f.player) }));
-
-  let note;
-  if (!out.length) {
-    let best = null;
-    try { best = JSON.parse(localStorage.getItem('std-best')); if (best === null || weeks < best) localStorage.setItem('std-best', weeks); } catch {}
-    note = (weeks === 0 ? 'The whole party, on the very first Saturday. Suspicious.' : `The whole party! It only took ${asking}.`)
-      + (best !== null && weeks < best ? ' A new record!' : best !== null && best < weeks ? ` Your record is ${best}.` : '');
-  } else if (came.length === 1) note = `One player ${when}. A very intimate campaign.`;
-  else note = `${came.length} of ${flies.length} players ${when}. ${out.length === 1 ? 'So close.' : 'Good enough.'}`;
+  const d = dateOf(game.week), date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const host = catcherHappy ? [{ ...catcherHappy, name: catcherFace.name }] : [];
+  const came = [...host, ...flies.filter(f => f.state !== 'free').map(f => f.player)];
+  const out = flies.filter(f => f.state === 'free').map(f => f.player);
 
   $('won-day').textContent = d.getDate();
-  $('won-date').textContent = `Saturday, ${d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-  $('won-note').textContent = note;
-
-  const host = catcherHappy ? [{ ...catcherHappy, name: catcherFace.name }] : [];
-  $('won-faces').replaceChildren(...[...host, ...came].map(p => { const li = document.createElement('li'); li.append(copyFace(p), p.name); return li; }));
+  $('won-date').textContent = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const tiles = list => list.map(p => { const li = document.createElement('li'); li.append(copyFace(p), p.name); return li; });
+  $('won-faces').replaceChildren(...tiles(came));
+  $('out-faces').replaceChildren(...tiles(out));
   $('left-out').hidden = !out.length;
-  $('out-faces').replaceChildren(...out.map(p => {
-    const li = document.createElement('li'), text = document.createElement('p'), name = document.createElement('b');
-    name.textContent = p.name; text.append(name, `“${p.excuse}”`);
-    li.append(copyFace(p), text);
-    return li;
-  }));
 
   const names = list => list.map(p => p.name).join(', ');
-  shareText = out.length
-    ? `RPG session: ${day}. Playing: ${names([...host, ...came])}. Left out: ${out.map(p => `${p.name} (“${p.excuse}”)`).join(', ')}.`
-    : `I caught all ${came.length} of you. RPG session: ${day}. ${weeks ? `It took ${asking}, so no` : 'No'} take-backs.`;
-  $('share').textContent = 'Send to the group';
+  shareText = `RPG: Saturday ${date}\nPlaying: ${names(came)}${out.length ? `\nLeft out: ${names(out)}` : ''}\n`;
+  $('share').textContent = 'Share';
   banner(''); showPage('won'); showControls(false);
   $('won').scrollTop = 0;
 }
 function lose() {
   game.state = 'lost'; bubbles = []; pizza = null; sfx.lose();
-  $('lost-note').textContent = game.most ? `The closest you got was ${game.most} of ${flies.length} players.` : 'Not one player ever confirmed.';
   banner(''); showPage('lost'); showControls(false);
 }
 
@@ -870,8 +833,8 @@ $('share').addEventListener('click', async e => {
   if (navigator.share) {
     try { await navigator.share({ text: shareText, url }); return; } catch (err) { if (err.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(`${shareText} ${url}`); btn.textContent = 'Copied, now paste it in the group'; }
-  catch { btn.textContent = 'Could not copy it'; }
+  try { await navigator.clipboard.writeText(shareText + url); btn.textContent = 'Copied'; }
+  catch { btn.textContent = 'Failed'; }
 });
 $('start').addEventListener('click', start);
 $('schedule').addEventListener('click', scheduleDay);
@@ -957,8 +920,6 @@ function step(dt) {
   if (game.state !== 'menu') moveMan(dt);
   for (const b of bubbles) b.t += dt;
   bubbles = bubbles.filter(b => b.t < b.life && b.owner.state !== 'seated');
-  for (const p of pops) p.t += dt;
-  pops = pops.filter(p => p.t < 1.2);
   for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
   bits = bits.filter(b => b.t < b.life && b.y < H + 20);
 }
@@ -972,7 +933,7 @@ function draw() {
   cast.sort((a, b) => a[0] - b[0]).forEach(c => c[1]());
   drawFall(); drawBits();
   flies.filter(f => f.state === 'caught').forEach(drawFly);
-  drawPops(); drawBubbles();
+  drawBubbles();
 }
 let last = 0;
 function frame(t) {
@@ -994,7 +955,7 @@ async function boot() {
   }
   catcherFace = catcherFace || catcherHappy || standIn({ name: 'Catcher', skin: '#f0c9a4', hair: '#6b3f26', bg: '#9fd8c8', beard: false });
   flies = players.map(makeFly);
-  $('start').disabled = false; $('start').textContent = 'Find a date';
+  $('start').disabled = false; $('start').textContent = 'Play';
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.saveTheDate = { game, man, input, step, swingAt, attack, flies: () => flies, flyY, TUNE }; // handy in the console, used for testing
