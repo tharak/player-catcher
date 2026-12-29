@@ -1,2 +1,7 @@
 One photo of whoever is trying to schedule the session. It goes on the
 character with the net. Optional: with no photo, a drawn face is used.
+
+Reaction photos, also optional:
+
+  ari-happy.jpg          shows when they catch someone
+  ari-catches-santa.jpg  shows instead when they catch the player santa.jpg

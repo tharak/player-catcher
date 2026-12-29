@@ -60,5 +60,7 @@ window.GAME_CONFIG = {
   // Extra lines for one player only. Use the photo's file name without the
   // extension, e.g.  "ana": ["I have pilates", "The baby is asleep"]
   personal: {
+    "gui": ["Férias!", "I'm on vacation", "Still on vacation", "Read the note"],
+    "santa": ["It's my busy season", "I work nights in December", "Are you on the list?"],
   },
 };

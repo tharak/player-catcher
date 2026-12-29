@@ -179,12 +179,12 @@ const sfx = {
 const TUNE = { speed: 140, nerve: 0.7, patience: 7, patiencePerPlayer: 1.2 };
 const hard = () => CFG.difficulty || 1;
 let W = 0, H = 0, S = 1, horizon = 0, dpr = 1;
-let players = [], catcherFace = null;
+let players = [], catcherFace = null, catcherHappy = null, catcherReacts = {};
 let flies = [], bubbles = [], bits = [], pops = [], pizza = null;
 let now = 0;
 
 const game = { state: 'menu', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: 10, chatIn: 2, most: 0 };
-const man = { x: 0, y: 0, face: 1, mode: 'idle', t: 0, step: 0, moving: false, fx: 0, fy: 0, tx: 0, ty: 0, sx: 0, sy: 0, dur: 0, roll: 0, rollT: 9, hop: 0 };
+const man = { x: 0, y: 0, face: 1, mode: 'idle', t: 0, step: 0, moving: false, fx: 0, fy: 0, tx: 0, ty: 0, sx: 0, sy: 0, dur: 0, roll: 0, rollT: 9, hop: 0, joy: 0, mood: null };
 const input = { x: null, y: null, keys: new Set(), queued: null };
 
 const WINGS = ['#ff7a1a', '#2f7bff', '#e23d8b', '#ffc61a', '#7d4be3', '#10a08f', '#ef4444', '#5bb8ff', '#b5489f', '#ff9e7a'];
@@ -390,7 +390,7 @@ function drawFly(f) {
 /* =====================================================================
    The catcher
    ===================================================================== */
-const REACH = 74, NET_UP = 46;
+const REACH = 74, NET_UP = 46, JOY = 1.5; // JOY: seconds a reaction face stays after a catch
 const netRadius = () => (man.roll === 20 ? 165 : 50) * S;
 
 function swingAt(x, y) {
@@ -418,7 +418,7 @@ function swingAt(x, y) {
 }
 
 function moveMan(dt) {
-  man.t += dt; man.rollT += dt; man.moving = false; man.hop = 0;
+  man.t += dt; man.rollT += dt; man.joy = Math.max(0, man.joy - dt); man.moving = false; man.hop = 0;
   if (man.mode === 'idle') {
     let dx = 0, dy = 0, speed = 330 * S;
     const k = input.keys;
@@ -507,8 +507,9 @@ function drawMan() {
 
   // head and explorer hat
   const bob = man.moving ? Math.abs(s) * 3 : Math.sin(now * 2.4) * 1.2;
-  ctx.save(); ctx.translate(0, -90 - bob);
-  ctx.drawImage(catcherFace.face, -33, -33, 66, 66);
+  const mood = man.joy > 0 ? man.mood : null, grow = mood ? 1 + 0.8 * Math.min(1, man.joy * 5, (JOY - man.joy) * 9) : 1;
+  ctx.save(); ctx.translate(0, -90 - bob); ctx.translate(0, 30); ctx.scale(grow, grow); ctx.translate(0, -30);
+  ctx.drawImage((mood || catcherFace).face, -33, -33, 66, 66);
   ctx.fillStyle = '#e9d3a0'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(-25, -22); ctx.quadraticCurveTo(-24, -52, 0, -53); ctx.quadraticCurveTo(24, -52, 25, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#7c4f2c'; ctx.fillRect(-24, -30, 48, 7);
@@ -540,7 +541,7 @@ function drawBubbles() {
   const h = 34 * clamp(S, 1, 1.2), placed = [];
   for (const b of bubbles) {
     const o = b.owner, isMan = o === man;
-    const ox = o.x, oy = isMan ? man.y - 154 * S : flyY(o) - 56 * S;
+    const ox = o.x, oy = isMan ? man.y - (man.joy > 0 ? 214 : 154) * S : flyY(o) - 56 * S;
     const x = clamp(ox, b.w / 2 + 8, W - b.w / 2 - 8);
     let y = Math.max(oy - h / 2 - 8, hudBottom + h / 2 + 4);
     for (const q of placed) if (Math.abs(q.x - x) < (q.w + b.w) / 2 && Math.abs(q.y - y) < h + 3) y = q.y - h - 5;
@@ -555,13 +556,18 @@ function drawBubbles() {
     ctx.restore();
   }
 }
-const pop = (text, x, y, color) => pops.push({ text, x: clamp(x, 90, W - 90), y, color, t: 0 });
+const POP_FONT = () => `${Math.round(28 * S)}px Caprasimo, serif`;
+function pop(text, x, y, color) {
+  ctx.font = POP_FONT();
+  const half = ctx.measureText(text).width / 2 + 12;
+  pops.push({ text, x: clamp(x, half, W - half), y, color, t: 0 });
+}
 function drawPops() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const p of pops) {
     ctx.save(); ctx.globalAlpha = clamp((1.2 - p.t) * 4, 0, 1);
     ctx.translate(p.x, p.y - 50 * S - p.t * 34); const k = Math.min(1, p.t * 9); ctx.scale(k, k);
-    ctx.font = `${Math.round(28 * S)}px Caprasimo, serif`; ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.color; ctx.fillText(p.text, 0, 0);
+    ctx.font = POP_FONT(); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.color; ctx.fillText(p.text, 0, 0);
     ctx.restore();
   }
 }
@@ -609,9 +615,11 @@ const seated = () => flies.filter(f => f.state === 'seated');
 const patience = f => (TUNE.patience + players.length * TUNE.patiencePerPlayer) / hard() * rand(0.85, 1.2) * f.guilt;
 
 function catchFly(f) {
+  const special = catcherReacts[f.player.key.toLowerCase()];
+  if (special || man.joy < JOY - 0.05) { man.mood = special || catcherHappy; man.joy = JOY; } // one net can hold several
   f.state = 'caught'; f.t = 0; f.cx = f.x; f.cy = flyY(f);
   bubbles = bubbles.filter(b => b.owner !== f);
-  pop(line('caught', f.player), f.cx, f.cy, PAPER);
+  pop(line('caught', f.player), f.cx, Math.min(f.cy + 118 * S, H - 6), PAPER); // below the net, clear of his face
   sparkle(f.cx, f.cy, 14, 260); sfx.catch();
 }
 function seatPoint(f) { const r = f.slot.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -650,6 +658,9 @@ function everyoneIsIn() {
   if (game.fooled) { game.fooled = 'done'; }
 }
 
+// Everyone said yes: finish the current reaction, then keep smiling.
+function celebrate() { if (man.joy < 0.5) { man.mood = catcherHappy; man.joy = 0.5; } }
+
 function rules(dt) {
   game.t += dt;
   if (game.state === 'play') {
@@ -673,8 +684,9 @@ function rules(dt) {
       if (Math.random() < 0.3 || !free.length) say(man, line('catcher')); else { const f = pickOne(free); say(f, line('dodge', f.player)); }
     }
   } else if (game.state === 'fooled') {
+    if (!game.fooled) celebrate();
     if (game.t > 2.1 && !game.fooled) {
-      game.fooled = true; sfx.scratch(); bits = [];
+      game.fooled = true; man.joy = 0; sfx.scratch(); bits = [];
       banner('');
       backOut(pickOne(flies), 'Wait, THIS Saturday?', 3);
     }
@@ -683,7 +695,10 @@ function rules(dt) {
       for (const f of seated()) { f.left = f.full; }
       banner(''); game.state = 'play';
     }
-  } else if (game.state === 'won' && game.t > 1.9 && $('page').hidden) showWin();
+  } else if (game.state === 'won') {
+    celebrate();
+    if (game.t > 1.9 && $('page').hidden) showWin();
+  }
   if (pizza) { pizza.t += dt; if (pizza.t > 5.5) pizza = null; }
 }
 
@@ -699,7 +714,7 @@ function start() {
   wakeAudio();
   firstSaturday = nextSaturday();
   Object.assign(game, { state: 'play', week: 0, weekT: 0, fooled: false, t: 0, pizzaIn: rand(9, 13), chatIn: 3, most: 0, swings: 0 });
-  Object.assign(man, { x: W / 2, y: lerp(horizon, H, 0.62), mode: 'idle', face: 1, rollT: 9 });
+  Object.assign(man, { x: W / 2, y: lerp(horizon, H, 0.62), mode: 'idle', face: 1, rollT: 9, joy: 0 });
   input.queued = null; input.x = null;
   bubbles = []; pops = []; bits = []; pizza = null;
   flies = players.map(makeFly);
@@ -735,7 +750,8 @@ function showWin() {
   try { best = JSON.parse(localStorage.getItem('std-best')); if (best === null || weeks < best) localStorage.setItem('std-best', weeks); } catch {}
   $('won-day').textContent = d.getDate();
   $('won-date').textContent = `Saturday, ${d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-  $('won-faces').replaceChildren(...players.map(p => { const li = document.createElement('li'); li.append(copyFace(p), p.name); return li; }));
+  const host = catcherHappy ? [{ name: catcherFace.name, face: catcherHappy.face }] : [];
+  $('won-faces').replaceChildren(...[...host, ...players].map(p => { const li = document.createElement('li'); li.append(copyFace(p), p.name); return li; }));
   $('won-note').textContent = (weeks === 0 ? 'Agreed on the very first Saturday. Suspicious.' : `It only took ${plural(weeks, 'week')} of asking.`)
     + (best !== null && weeks < best ? ' A new record!' : best !== null && best < weeks ? ` Your record is ${best}.` : '');
   shareText = `I caught all ${players.length} of you. RPG session: ${long}. It took ${plural(weeks, 'week')} of asking, so no take-backs.`;
@@ -829,7 +845,13 @@ async function boot() {
   const load = async dir => (await Promise.all((await listImages(dir)).map(loadPhoto))).filter(Boolean);
   const [found, catcher] = await Promise.all([load('players'), load('catcher')]);
   players = found.length ? found : STAND_INS.map(standIn);
-  catcherFace = catcher[0] || standIn({ name: 'Catcher', skin: '#f0c9a4', hair: '#6b3f26', bg: '#9fd8c8', beard: false });
+  for (const p of catcher) { // ari.jpg, ari-happy.jpg, ari-catches-santa.jpg
+    const who = p.key.match(/[-_ ]catches[-_ ](.+)$/i);
+    if (who) catcherReacts[who[1].toLowerCase()] = p;
+    else if (/[-_ ]happy$/i.test(p.key)) catcherHappy = p;
+    else catcherFace = p;
+  }
+  catcherFace = catcherFace || catcherHappy || standIn({ name: 'Catcher', skin: '#f0c9a4', hair: '#6b3f26', bg: '#9fd8c8', beard: false });
   flies = players.map(makeFly);
   $('start').disabled = false; $('start').textContent = 'Find a date';
   requestAnimationFrame(t => { last = t; frame(t); });
